@@ -37,7 +37,23 @@ jobs:
 
       - name: Build and test
         shell: bash
-        run: sh ./gradlew --console=plain build
+        run: sh ./gradlew --console=plain build 2>&1 | tee build.log
+
+      - name: Annotate the failures
+        if: failure()
+        shell: bash
+        run: |
+          message="" keep=0
+          while IFS= read -r line; do
+            line=${line%$'\r'}
+            case $line in *" FAILED" | *"What went wrong"* | *"error:"*) keep=8 ;; esac
+            if ((keep > 0 && ${#message} < 3500)); then
+              line=${line//'%'/'%25'}
+              message+="$line%0A"
+              ((keep -= 1))
+            fi
+          done < build.log
+          echo "::error title=Build and test::$message"
 
       - name: Stage artifacts
         if: matrix.name == 'linux-x64'
