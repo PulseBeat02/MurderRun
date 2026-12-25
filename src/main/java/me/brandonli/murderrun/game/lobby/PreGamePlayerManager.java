@@ -47,6 +47,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -129,6 +130,7 @@ public final class PreGamePlayerManager {
     for (final UUID uuid : pendingIds) {
       this.discardPendingJoin(uuid);
     }
+    this.cancelExpirationTimer();
     if (this.lobbyTimeManager != null) {
       this.lobbyTimeManager.shutdown();
     }
@@ -207,9 +209,28 @@ public final class PreGamePlayerManager {
     if (count != 0) {
       return;
     }
+
     final MurderRun plugin = this.manager.getPlugin();
-    this.expirationTimer = new PreGameExpirationTimer(this);
-    this.expirationTimer.runTaskTimer(plugin, 1L, 20L);
+    this.startExpirationTimer(plugin);
+  }
+
+  // package-private so tests can start a timer without a running MurderRun
+  void startExpirationTimer(final Plugin plugin) {
+    this.cancelExpirationTimer();
+
+    final PreGameExpirationTimer timer = new PreGameExpirationTimer(this);
+    timer.runTaskTimer(plugin, 1L, 20L);
+    this.expirationTimer = timer;
+  }
+
+  void cancelExpirationTimer() {
+    final PreGameExpirationTimer timer = this.expirationTimer;
+    this.expirationTimer = null;
+    if (timer == null) {
+      return;
+    }
+
+    timer.cancel();
   }
 
   private void removePersistentData(final Player player) {
@@ -289,7 +310,11 @@ public final class PreGamePlayerManager {
       }
 
       final UUID uuid = this.player.getUniqueId();
-      PreGamePlayerManager.this.pendingJoins.remove(uuid);
+      if (!PreGamePlayerManager.this.pendingJoins.remove(uuid, this)) {
+        this.cancel();
+        return;
+      }
+
       PreGamePlayerManager.this.participants.add(this.player);
       PreGamePlayerManager.this.bossbar.addPlayer(this.player);
       PreGamePlayerManager.this.scoreboard.addPlayer(this.player);
@@ -302,9 +327,7 @@ public final class PreGamePlayerManager {
       if (PreGamePlayerManager.this.lobbyTimeManager != null) {
         PreGamePlayerManager.this.lobbyTimeManager.resetTime();
       }
-      if (PreGamePlayerManager.this.expirationTimer != null) {
-        PreGamePlayerManager.this.expirationTimer.cancel();
-      }
+      PreGamePlayerManager.this.cancelExpirationTimer();
       this.cancel();
     }
 

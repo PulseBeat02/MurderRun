@@ -25,6 +25,7 @@ import java.util.UUID;
 import me.brandonli.murderrun.MurderRun;
 import me.brandonli.murderrun.game.Game;
 import me.brandonli.murderrun.game.GameProperties;
+import me.brandonli.murderrun.game.freezetag.FreezeTagManager;
 import me.brandonli.murderrun.game.lobby.GameManager;
 import me.brandonli.murderrun.game.lobby.PreGameManager;
 import me.brandonli.murderrun.game.lobby.PreGamePlayerManager;
@@ -68,6 +69,11 @@ public final class GamePlayerLeaveEvent extends GameEvent {
       for (final String command : split) {
         server.dispatchCommand(console, command);
       }
+    }
+
+    final FreezeTagManager freezeTagManager = game.getFreezeTagManager();
+    if (freezeTagManager != null) {
+      freezeTagManager.releaseDepartingSurvivor(gamePlayer);
     }
 
     if (gamePlayer.isAlive()) {

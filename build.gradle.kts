@@ -22,7 +22,6 @@ version = "26.3-v1.0.0"
 description = "MurderRun"
 
 repositories {
-    mavenLocal()
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://oss.sonatype.org/content/groups/public/")
@@ -109,6 +108,12 @@ dependencies {
     testImplementation(libs.nettyAll)
     testImplementation(libs.fastutil)
     testImplementation(libs.mockBukkit)
+    testImplementation(libs.citizensMain) {
+        exclude(
+            group = "*",
+            module = "*"
+        )
+    }
     testImplementation(platform(libs.junitBom))
     testImplementation(libs.junitJupiter)
     testRuntimeOnly(libs.junitPlatformLauncher)

@@ -17,12 +17,9 @@
  */
 package me.brandonli.murderrun.game;
 
-import static java.util.Objects.requireNonNull;
-
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 public enum GameMode {
   DEFAULT("default", "Default"),
@@ -31,8 +28,6 @@ public enum GameMode {
 
   private static final Map<String, GameMode> KEY_LOOKUP = Map.of(
       DEFAULT.modeName, DEFAULT, ONE_BOUNCE.modeName, ONE_BOUNCE, FREEZE_TAG.modeName, FREEZE_TAG);
-
-  private static volatile @Nullable Map<GameMode, GameProperties> PROPERTIES_LOOKUP;
 
   private final String modeName;
   private final String displayName;
@@ -51,22 +46,11 @@ public enum GameMode {
   }
 
   public GameProperties getProperties() {
-    Map<GameMode, GameProperties> result = PROPERTIES_LOOKUP;
-    if (result == null) { // lazily load the properties with proper double-checked locking
-      synchronized (GameMode.class) {
-        result = PROPERTIES_LOOKUP;
-        if (result == null) {
-          PROPERTIES_LOOKUP = result = Map.of(
-              DEFAULT,
-              new GameProperties(DEFAULT),
-              ONE_BOUNCE,
-              new GameProperties(ONE_BOUNCE),
-              FREEZE_TAG,
-              new GameProperties(FREEZE_TAG));
-        }
-      }
-    }
-    return requireNonNull(result.get(this));
+    return switch (this) {
+      case DEFAULT -> GameProperties.DEFAULT;
+      case ONE_BOUNCE -> GameProperties.ONE_BOUNCE;
+      case FREEZE_TAG -> GameProperties.FREEZE_TAG;
+    };
   }
 
   public static Optional<GameMode> fromString(final String modeName) {

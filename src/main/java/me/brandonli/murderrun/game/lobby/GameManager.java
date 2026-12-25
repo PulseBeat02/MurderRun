@@ -26,6 +26,7 @@ import me.brandonli.murderrun.data.yaml.QuickJoinConfigurationMapper;
 import me.brandonli.murderrun.game.*;
 import me.brandonli.murderrun.game.arena.Arena;
 import me.brandonli.murderrun.game.arena.ArenaManager;
+import me.brandonli.murderrun.game.freezetag.FreezeTagManager;
 import me.brandonli.murderrun.game.player.GamePlayer;
 import me.brandonli.murderrun.game.player.GamePlayerManager;
 import me.brandonli.murderrun.locale.AudienceProvider;
@@ -83,6 +84,11 @@ public final class GameManager {
     }
     final GamePlayer gamePlayer = playerManager.getGamePlayer(player);
     gamePlayer.setLeaving(true);
+
+    final FreezeTagManager freezeTagManager = game.getFreezeTagManager();
+    if (freezeTagManager != null) {
+      freezeTagManager.releaseDepartingSurvivor(gamePlayer);
+    }
   }
 
   public @Nullable PreGameManager getGameAsParticipant(final CommandSender participant) {

@@ -18,21 +18,34 @@
 package me.brandonli.murderrun.game.lobby;
 
 import static java.util.Objects.requireNonNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collection;
+import java.util.List;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitScheduler;
+import org.bukkit.scheduler.BukkitTask;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
 
 final class PreGamePlayerManagerTest {
 
   private static final int MAXIMUM_PLAYERS = 2;
+
+  private static final Path SOURCE =
+      Path.of("src/main/java/me/brandonli/murderrun/game/lobby/PreGamePlayerManager.java");
 
   @Test
   void shouldIgnoreARoleChangeForAPlayerOutsideTheLobby() {
@@ -72,6 +85,69 @@ final class PreGamePlayerManagerTest {
     final boolean full = manager.isGameFull();
 
     assertFalse(full);
+  }
+
+  @Test
+  void shouldCancelThePreviousExpirationTimerWhenStartingANewOne() {
+    final ServerMock server = MockBukkit.mock();
+    try {
+      final PreGamePlayerManager manager = this.createManager();
+      final Plugin plugin = MockBukkit.createMockPlugin();
+
+      manager.startExpirationTimer(plugin);
+      manager.startExpirationTimer(plugin);
+
+      assertEquals(1, this.countActiveTasks(server));
+    } finally {
+      MockBukkit.unmock();
+    }
+  }
+
+  @Test
+  void shouldStopTheExpirationTimerWhenItIsCancelled() {
+    final ServerMock server = MockBukkit.mock();
+    try {
+      final PreGamePlayerManager manager = this.createManager();
+      final Plugin plugin = MockBukkit.createMockPlugin();
+      manager.startExpirationTimer(plugin);
+
+      manager.cancelExpirationTimer();
+      manager.cancelExpirationTimer();
+
+      assertEquals(0, this.countActiveTasks(server));
+    } finally {
+      MockBukkit.unmock();
+    }
+  }
+
+  // shutdown needs an initialized lobby, so the calls are checked in the source
+  @Test
+  void shouldCancelTheExpirationTimerOnShutdown() throws IOException {
+    final String source = Files.readString(SOURCE);
+
+    final String shutdown = this.extractMethod(source, "public void shutdown()");
+    assertTrue(shutdown.contains("this.cancelExpirationTimer();"));
+  }
+
+  @Test
+  void shouldCancelTheExpirationTimerWhenAPendingJoinCompletes() throws IOException {
+    final String source = Files.readString(SOURCE);
+
+    final String run = this.extractMethod(source, "public void run()");
+    assertTrue(run.contains("PreGamePlayerManager.this.cancelExpirationTimer();"));
+  }
+
+  private int countActiveTasks(final ServerMock server) {
+    final BukkitScheduler scheduler = server.getScheduler();
+    final List<BukkitTask> pending = scheduler.getPendingTasks();
+    return (int) pending.stream().filter(task -> !task.isCancelled()).count();
+  }
+
+  private String extractMethod(final String source, final String signature) {
+    final int start = source.indexOf(signature);
+    final int end = source.indexOf("\n  }\n", start);
+    assertTrue(start >= 0);
+    return source.substring(start, end);
   }
 
   // the pre-game manager is never reached by these tests

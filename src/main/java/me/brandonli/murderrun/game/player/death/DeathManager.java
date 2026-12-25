@@ -72,6 +72,16 @@ public final class DeathManager {
     this.corpse = corpse;
   }
 
+  public void destroyCorpse() {
+    final NPC current = this.corpse;
+    if (current == null) {
+      return;
+    }
+
+    current.destroy();
+    this.corpse = null;
+  }
+
   public List<ItemStack> getDeathLoot() {
     return this.deathLoot;
   }

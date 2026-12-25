@@ -22,9 +22,7 @@ import static net.kyori.adventure.text.Component.empty;
 import static net.kyori.adventure.text.Component.text;
 import static net.kyori.adventure.text.format.TextColor.color;
 
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import me.brandonli.murderrun.game.Game;
 import me.brandonli.murderrun.game.GameProperties;
 import me.brandonli.murderrun.game.player.GamePlayer;
@@ -54,16 +52,12 @@ public final class FreezeTagManager {
   private static final int GRAY_COLOR = 0x444444;
 
   private final Game game;
-  private final Map<UUID, BukkitTask> revivalTimers;
-  private final Map<UUID, BukkitTask> hologramTasks;
-  private final Map<UUID, TextDisplay> holograms;
+  private final FreezeTagTracker tracker;
   private @Nullable BukkitTask reviveUpdateTask;
 
   public FreezeTagManager(final Game game) {
     this.game = game;
-    this.revivalTimers = new ConcurrentHashMap<>();
-    this.hologramTasks = new ConcurrentHashMap<>();
-    this.holograms = new ConcurrentHashMap<>();
+    this.tracker = new FreezeTagTracker();
     this.startReviveUpdateTask(game);
   }
 
@@ -85,7 +79,7 @@ public final class FreezeTagManager {
   }
 
   public void freezeSurvivor(final Survivor survivor) {
-    if (survivor.isFrozen()) {
+    if (survivor.isFrozen() || !survivor.isAlive()) {
       return;
     }
 
@@ -126,13 +120,7 @@ public final class FreezeTagManager {
     final UUID uuid = survivor.getUUID();
     this.cancelRevivalTimer(uuid);
     this.cancelHologramTask(uuid);
-
-    final DeathManager deathManager = survivor.getDeathManager();
-    final NPC corpse = deathManager.getCorpse();
-    if (corpse != null) {
-      corpse.destroy();
-      deathManager.setCorpse(null);
-    }
+    this.destroyCorpse(survivor);
 
     final PlayerAudience survivorAudience = survivor.getAudience();
     survivorAudience.sendMessage(Message.FREEZE_TAG_REVIVED.build());
@@ -163,10 +151,30 @@ public final class FreezeTagManager {
         reviveTimer,
         reference);
 
-    this.revivalTimers.put(uuid, task);
+    this.tracker.putRevivalTimer(uuid, task);
+  }
+
+  private void destroyCorpse(final Survivor survivor) {
+    final DeathManager deathManager = survivor.getDeathManager();
+    deathManager.destroyCorpse();
+  }
+
+  public void releaseSurvivor(final UUID uuid) {
+    this.tracker.release(uuid);
+  }
+
+  public void releaseDepartingSurvivor(final GamePlayer gamePlayer) {
+    final UUID uuid = gamePlayer.getUUID();
+    this.releaseSurvivor(uuid);
+    if (gamePlayer instanceof final Survivor survivor && survivor.isAlive()) {
+      this.destroyCorpse(survivor);
+    }
   }
 
   private void killFrozenSurvivor(final Survivor survivor) {
+    this.destroyCorpse(survivor);
+    survivor.setRevivingPlayer(null);
+    survivor.setReviveStartTime(0);
     survivor.setFrozen(false);
     survivor.setAlive(false);
     survivor.setWalkSpeed(0.2f);
@@ -184,10 +192,7 @@ public final class FreezeTagManager {
   }
 
   private void cancelRevivalTimer(final UUID uuid) {
-    final BukkitTask task = this.revivalTimers.remove(uuid);
-    if (task != null) {
-      task.cancel();
-    }
+    this.tracker.cancelRevivalTimer(uuid);
   }
 
   private void startHologramTask(final Survivor survivor) {
@@ -203,13 +208,13 @@ public final class FreezeTagManager {
     display.setBackgroundColor(Color.fromRGB(0x000000));
     display.setSeeThrough(true);
     display.setLineWidth(Integer.MAX_VALUE);
-    this.holograms.put(uuid, display);
+    this.tracker.putHologram(uuid, display);
 
     final GameScheduler scheduler = this.game.getScheduler();
     final OnlinePlayerReference reference = OnlinePlayerReference.of(survivor);
     final BukkitTask task =
         scheduler.scheduleRepeatedTask(() -> this.updateHologram(survivor), 0L, 10L, reference);
-    this.hologramTasks.put(uuid, task);
+    this.tracker.putHologramTask(uuid, task);
   }
 
   private void updateHologram(final Survivor survivor) {
@@ -231,7 +236,7 @@ public final class FreezeTagManager {
     final String raw = String.valueOf(remaining);
     final Component hologramText = Message.FREEZE_TAG_HOLOGRAM.build(raw);
     final UUID uuid = survivor.getUUID();
-    final TextDisplay display = this.holograms.get(uuid);
+    final TextDisplay display = this.tracker.getHologram(uuid);
     if (display == null) {
       return;
     }
@@ -243,14 +248,7 @@ public final class FreezeTagManager {
   }
 
   private void cancelHologramTask(final UUID uuid) {
-    final BukkitTask task = this.hologramTasks.remove(uuid);
-    if (task != null) {
-      task.cancel();
-    }
-    final TextDisplay display = this.holograms.get(uuid);
-    if (display != null) {
-      display.remove();
-    }
+    this.tracker.cancelHologram(uuid);
   }
 
   public void startRevive(final Survivor frozen, final Survivor reviver) {
@@ -321,7 +319,9 @@ public final class FreezeTagManager {
     final Location location = reviverPlayer.getLocation();
     final boolean nearCorpse = this.isNearCorpse(location, frozen);
     final boolean isSneaking = reviverPlayer.isSneaking();
-    if (!isSneaking || !nearCorpse) {
+    final boolean frozenReviver = reviverPlayer instanceof final Survivor survivor && survivor.isFrozen();
+    final boolean alive = reviverPlayer.isAlive();
+    if (isReviveInterrupted(alive, frozenReviver, isSneaking, nearCorpse)) {
       this.stopRevive(frozen);
       return;
     }
@@ -342,6 +342,14 @@ public final class FreezeTagManager {
     final PlayerAudience reviverAudience = reviverPlayer.getAudience();
     frozenAudience.showTitle(empty(), bar);
     reviverAudience.showTitle(empty(), bar);
+  }
+
+  static boolean isReviveInterrupted(
+      final boolean reviverAlive,
+      final boolean reviverFrozen,
+      final boolean sneaking,
+      final boolean nearCorpse) {
+    return !reviverAlive || reviverFrozen || !sneaking || !nearCorpse;
   }
 
   private static Component createProgressBar(
@@ -402,10 +410,7 @@ public final class FreezeTagManager {
   }
 
   public void shutdown() {
-    this.revivalTimers.values().forEach(BukkitTask::cancel);
-    this.revivalTimers.clear();
-    this.hologramTasks.values().forEach(BukkitTask::cancel);
-    this.hologramTasks.clear();
+    this.tracker.clear();
     if (this.reviveUpdateTask != null) {
       this.reviveUpdateTask.cancel();
     }
