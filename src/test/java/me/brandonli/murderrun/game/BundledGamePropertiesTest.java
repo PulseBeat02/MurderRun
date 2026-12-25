@@ -95,7 +95,8 @@ final class BundledGamePropertiesTest {
   private Properties load(final String resource) throws IOException {
     final Properties properties = new Properties();
     final String message = "Resource %s must exist!".formatted(resource);
-    try (final InputStream stream = requireNonNull(BundledGamePropertiesTest.class.getResourceAsStream(resource), message)) {
+    try (final InputStream stream =
+        requireNonNull(BundledGamePropertiesTest.class.getResourceAsStream(resource), message)) {
       properties.load(stream);
     }
     return properties;
