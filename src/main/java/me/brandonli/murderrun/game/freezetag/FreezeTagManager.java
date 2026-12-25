@@ -319,7 +319,8 @@ public final class FreezeTagManager {
     final Location location = reviverPlayer.getLocation();
     final boolean nearCorpse = this.isNearCorpse(location, frozen);
     final boolean isSneaking = reviverPlayer.isSneaking();
-    final boolean frozenReviver = reviverPlayer instanceof final Survivor survivor && survivor.isFrozen();
+    final boolean frozenReviver =
+        reviverPlayer instanceof final Survivor survivor && survivor.isFrozen();
     final boolean alive = reviverPlayer.isAlive();
     if (isReviveInterrupted(alive, frozenReviver, isSneaking, nearCorpse)) {
       this.stopRevive(frozen);

@@ -49,7 +49,8 @@ final class FreezeTagTracker {
     this.hologramTasks.put(uuid, task);
   }
 
-  @Nullable TextDisplay getHologram(final UUID uuid) {
+  @Nullable
+  TextDisplay getHologram(final UUID uuid) {
     return this.holograms.get(uuid);
   }
 

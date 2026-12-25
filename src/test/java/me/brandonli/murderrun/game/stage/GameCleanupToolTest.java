@@ -26,7 +26,8 @@ final class GameCleanupToolTest {
 
   @Test
   void shouldSplitACommaList() {
-    final List<String> commands = GameCleanupTool.splitCommands("say hi <player>, give <player> diamond 1");
+    final List<String> commands =
+        GameCleanupTool.splitCommands("say hi <player>, give <player> diamond 1");
 
     assertEquals(List.of("say hi <player>", "give <player> diamond 1"), commands);
   }

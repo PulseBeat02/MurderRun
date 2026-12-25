@@ -40,7 +40,8 @@ final class IOUtilsPathTest {
 
   @Test
   void shouldRejectATraversalName() {
-    assertThrows(IllegalArgumentException.class, () -> IOUtils.resolveChild(FOLDER, "../../config.yml"));
+    assertThrows(
+        IllegalArgumentException.class, () -> IOUtils.resolveChild(FOLDER, "../../config.yml"));
   }
 
   @Test

@@ -20,7 +20,6 @@ package me.brandonli.murderrun.game;
 import static java.util.Objects.requireNonNull;
 
 import java.awt.*;
-import java.util.List;
 import org.bukkit.Material;
 import org.intellij.lang.annotations.Subst;
 

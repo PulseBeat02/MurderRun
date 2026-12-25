@@ -100,7 +100,8 @@ public final class IOUtils {
   static String getPublicIPAddress0(final URI uri) {
     final HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(IP_TIMEOUT);
     try (final HttpClient client = builder.build()) {
-      final HttpRequest request = HttpRequest.newBuilder().uri(uri).timeout(IP_TIMEOUT).build();
+      final HttpRequest request =
+          HttpRequest.newBuilder().uri(uri).timeout(IP_TIMEOUT).build();
       final HttpResponse.BodyHandler<String> handler = HttpResponse.BodyHandlers.ofString();
       final HttpResponse<String> response = client.send(request, handler);
       final String ip = response.body().trim();

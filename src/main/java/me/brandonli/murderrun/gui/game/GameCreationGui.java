@@ -334,13 +334,12 @@ public final class GameCreationGui extends PatternGui implements Listener {
   private String constructCommand() {
     final String lobbyName = this.lobby.getName();
     final String arenaName = this.arena.getName();
-    final String mode =
-        switch (this.mode) {
-          case 0 -> "default";
-          case 1 -> "freeze_tag";
-          case 2 -> "one_bounce";
-          default -> throw new IllegalStateException("Unexpected value");
-        };
+    final String mode = switch (this.mode) {
+      case 0 -> "default";
+      case 1 -> "freeze_tag";
+      case 2 -> "one_bounce";
+      default -> throw new IllegalStateException("Unexpected value");
+    };
     return "murder game create %s %s %s %s %s %s %s"
         .formatted(arenaName, lobbyName, this.id, mode, this.min, this.max, this.quickJoin);
   }

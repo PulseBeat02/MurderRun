@@ -35,7 +35,11 @@ final class BundledGamePropertiesTest {
 
   @ParameterizedTest
   @ValueSource(
-      strings = {"/default.game.properties", "/freeze_tag.game.properties", "/one_bounce.game.properties"})
+      strings = {
+        "/default.game.properties",
+        "/freeze_tag.game.properties",
+        "/one_bounce.game.properties"
+      })
   void shouldUseTheCorrectIceSpiritSound(final String resource) throws IOException {
     final Properties properties = this.load(resource);
 
@@ -46,7 +50,11 @@ final class BundledGamePropertiesTest {
 
   @ParameterizedTest
   @ValueSource(
-      strings = {"/default.game.properties", "/freeze_tag.game.properties", "/one_bounce.game.properties"})
+      strings = {
+        "/default.game.properties",
+        "/freeze_tag.game.properties",
+        "/one_bounce.game.properties"
+      })
   void shouldNotShipTheUnusedKillerRewindSound(final String resource) throws IOException {
     final Properties properties = this.load(resource);
 
@@ -57,7 +65,11 @@ final class BundledGamePropertiesTest {
 
   @ParameterizedTest
   @ValueSource(
-      strings = {"/default.game.properties", "/freeze_tag.game.properties", "/one_bounce.game.properties"})
+      strings = {
+        "/default.game.properties",
+        "/freeze_tag.game.properties",
+        "/one_bounce.game.properties"
+      })
   void shouldShipThePoisonSmogRadius(final String resource) throws IOException {
     final Properties properties = this.load(resource);
 
@@ -68,7 +80,8 @@ final class BundledGamePropertiesTest {
 
   @Test
   void shouldShareOneGamePropertiesInstancePerMode() throws IOException {
-    final String source = Files.readString(Path.of("src/main/java/me/brandonli/murderrun/game/GameMode.java"));
+    final String source =
+        Files.readString(Path.of("src/main/java/me/brandonli/murderrun/game/GameMode.java"));
 
     final boolean shared = source.contains("GameProperties.DEFAULT")
         && source.contains("GameProperties.ONE_BOUNCE")
