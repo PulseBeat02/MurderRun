@@ -99,6 +99,15 @@ final class FreezeTagManagerTest {
   }
 
   @Test
+  void shouldResetFrozenStateWhenReleasingAFrozenDepartingSurvivor() throws IOException {
+    final String source = Files.readString(MANAGER);
+    final int releaseMethod = source.indexOf("public void releaseDepartingSurvivor(");
+    final int resetCall = source.indexOf("this.resetFrozenState(survivor);", releaseMethod);
+    assertTrue(releaseMethod >= 0);
+    assertTrue(resetCall > releaseMethod);
+  }
+
+  @Test
   void shouldReleaseAQuittingSurvivorBeforeTheQuitKillsThem() throws IOException {
     final String source = Files.readString(LEAVE_EVENT);
 

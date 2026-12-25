@@ -144,10 +144,12 @@ final class PreGamePlayerManagerTest {
   }
 
   private String extractMethod(final String source, final String signature) {
-    final int start = source.indexOf(signature);
-    final int end = source.indexOf("\n  }\n", start);
+    final String normalized = source.replace("\r\n", "\n");
+    final int start = normalized.indexOf(signature);
     assertTrue(start >= 0);
-    return source.substring(start, end);
+    final int end = normalized.indexOf("\n  }\n", start);
+    assertTrue(end >= 0);
+    return normalized.substring(start, end);
   }
 
   // the pre-game manager is never reached by these tests
