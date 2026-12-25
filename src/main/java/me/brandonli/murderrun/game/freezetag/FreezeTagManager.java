@@ -107,15 +107,8 @@ public final class FreezeTagManager {
 
     final UUID reviverId = survivor.getRevivingPlayer();
 
-    survivor.setFrozen(false);
-    survivor.setRevivingPlayer(null);
-    survivor.setReviveStartTime(0);
+    this.resetFrozenState(survivor);
     survivor.setGameMode(GameMode.SURVIVAL);
-    survivor.setWalkSpeed(0.2f);
-    survivor.setFlySpeed(0.1f);
-    survivor.setGravity(true);
-    survivor.setAllowFlight(false);
-    survivor.setFreezeTicks(0);
 
     final UUID uuid = survivor.getUUID();
     this.cancelRevivalTimer(uuid);
@@ -163,24 +156,33 @@ public final class FreezeTagManager {
     this.tracker.release(uuid);
   }
 
+  private void resetFrozenState(final Survivor survivor) {
+    survivor.setFrozen(false);
+    survivor.setRevivingPlayer(null);
+    survivor.setReviveStartTime(0);
+    survivor.setWalkSpeed(0.2f);
+    survivor.setFlySpeed(0.1f);
+    survivor.setGravity(true);
+    survivor.setAllowFlight(false);
+    survivor.setFreezeTicks(0);
+  }
+
   public void releaseDepartingSurvivor(final GamePlayer gamePlayer) {
     final UUID uuid = gamePlayer.getUUID();
     this.releaseSurvivor(uuid);
     if (gamePlayer instanceof final Survivor survivor && survivor.isAlive()) {
       this.destroyCorpse(survivor);
+      if (survivor.isFrozen()) {
+        this.resetFrozenState(survivor);
+      }
     }
   }
 
   private void killFrozenSurvivor(final Survivor survivor) {
     this.destroyCorpse(survivor);
-    survivor.setRevivingPlayer(null);
-    survivor.setReviveStartTime(0);
-    survivor.setFrozen(false);
+    this.resetFrozenState(survivor);
     survivor.setAlive(false);
-    survivor.setWalkSpeed(0.2f);
-    survivor.setFlySpeed(0.1f);
     survivor.setHealth(0);
-    survivor.setFreezeTicks(0);
 
     final Component message = Message.FREEZE_TAG_DIED.build();
     final PlayerAudience audience = survivor.getAudience();

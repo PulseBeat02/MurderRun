@@ -147,8 +147,8 @@ final class PreGamePlayerManagerTest {
     final String normalized = source.replace("\r\n", "\n");
     final int start = normalized.indexOf(signature);
     assertTrue(start >= 0);
-
     final int end = normalized.indexOf("\n  }\n", start);
+    assertTrue(end >= 0);
     return normalized.substring(start, end);
   }
 
