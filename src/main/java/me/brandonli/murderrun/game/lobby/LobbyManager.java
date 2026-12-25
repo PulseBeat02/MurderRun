@@ -89,8 +89,10 @@ public final class LobbyManager implements Serializable, HibernateSerializable {
     }
     final Path data = IOUtils.getPluginDataFolderPath();
     final Path parent = data.resolve("schematics/lobbies");
-    final Path schematic = parent.resolve(name);
-    IOUtils.deleteFileIfExisting(schematic);
+    if (IOUtils.isSafeFileName(name)) {
+      final Path schematic = IOUtils.resolveChild(parent, name);
+      IOUtils.deleteFileIfExisting(schematic);
+    }
     this.lobbies.remove(name);
   }
 

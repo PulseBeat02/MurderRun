@@ -111,20 +111,21 @@ public final class GamePlayerDeathEvent extends GameEvent {
     final List<ItemStack> drops = event.getDrops();
     deathManager.setDeathLoot(drops);
 
-    final boolean isLogging = gamePlayer.isLoggingOut();
+    final boolean departing = gamePlayer.isLoggingOut() || gamePlayer.isLeaving();
     final Location current = player.getLocation();
     player.setLastDeathLocation(current);
     event.setDroppedExp(0);
     event.deathMessage(null);
     drops.clear();
 
-    if (deathManager.checkDeathCancellation() && !isLogging) {
+    if (deathManager.checkDeathCancellation() && !departing) {
       event.setKeepInventory(true);
       return;
     }
 
     final GameMode mode = game.getMode();
     if (gamePlayer.isAlive()
+        && !departing
         && mode == GameMode.FREEZE_TAG
         && gamePlayer instanceof final Survivor survivor) {
       final DamageSource source = event.getDamageSource();
@@ -177,10 +178,7 @@ public final class GamePlayerDeathEvent extends GameEvent {
 
     final DamageSource source = event.getDamageSource();
     final Entity cause = source.getCausingEntity();
-    if (cause instanceof final Player killer) {
-      if (!manager.checkPlayerExists(killer)) {
-        return;
-      }
+    if (cause instanceof final Player killer && manager.checkPlayerExists(killer)) {
       final GamePlayer other = manager.getGamePlayer(killer);
       final PlayerStatistics otherStats = statistics.getOrCreatePlayerStatistic(other);
       otherStats.incrementTotalKills();
@@ -197,6 +195,17 @@ public final class GamePlayerDeathEvent extends GameEvent {
 
     if (this.allKillersDead()) {
       game.finishGame(GameResult.INNOCENTS);
+    }
+
+    if (mode == GameMode.FREEZE_TAG
+        && gamePlayer instanceof Survivor
+        && this.freezeTagManager != null
+        && !this.allInnocentDead()
+        && !this.allKillersDead()
+        && this.freezeTagManager.checkAllSurvivorsFrozen()) {
+      final Component frozenMessage = Message.FREEZE_TAG_ALL_FROZEN.build();
+      manager.sendMessageToAllParticipants(frozenMessage);
+      game.finishGame(GameResult.MURDERERS);
     }
   }
 

@@ -364,7 +364,8 @@ public final class GameCommand implements AnnotationCommandFeature {
     final PreGameManager data = manager.getGame(sender);
     if (this.sanitizer.checkIfInNoGame(audience, data)
         || this.sanitizer.checkIfNotOwner(sender, audience, requireNonNull(data))
-        || this.sanitizer.checkIfGameHasStarted(audience, data)) {
+        || this.sanitizer.checkIfGameHasStarted(audience, data)
+        || this.sanitizer.checkIfNotParticipant(audience, data, murderer)) {
       return;
     }
 
@@ -386,7 +387,8 @@ public final class GameCommand implements AnnotationCommandFeature {
     final PreGameManager data = manager.getGame(sender);
     if (this.sanitizer.checkIfInNoGame(audience, data)
         || this.sanitizer.checkIfNotOwner(sender, audience, requireNonNull(data))
-        || this.sanitizer.checkIfGameHasStarted(audience, data)) {
+        || this.sanitizer.checkIfGameHasStarted(audience, data)
+        || this.sanitizer.checkIfNotParticipant(audience, data, innocent)) {
       return;
     }
 

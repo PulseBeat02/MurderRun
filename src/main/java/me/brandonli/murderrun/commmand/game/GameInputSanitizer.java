@@ -108,6 +108,16 @@ public final class GameInputSanitizer {
     return false;
   }
 
+  public boolean checkIfNotParticipant(
+      final Audience audience, final PreGameManager data, final Player target) {
+    final PreGamePlayerManager manager = data.getPlayerManager();
+    if (!manager.getParticipants().contains(target)) {
+      audience.sendMessage(Message.GAME_ERROR_NOT_PARTICIPANT.build());
+      return true;
+    }
+    return false;
+  }
+
   public boolean checkIfNotOwner(
       final CommandSender sender, final Audience audience, final PreGameManager data) {
     final PreGamePlayerManager manager = data.getPlayerManager();

@@ -21,6 +21,7 @@ import static java.util.Objects.requireNonNull;
 
 import com.google.common.io.MoreFiles;
 import com.google.common.io.RecursiveDeleteOption;
+import com.google.common.net.InetAddresses;
 import it.unimi.dsi.fastutil.io.FastBufferedInputStream;
 import it.unimi.dsi.fastutil.io.FastBufferedOutputStream;
 import java.io.File;
@@ -28,6 +29,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.URL;
 import java.net.http.HttpClient;
@@ -40,6 +42,7 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.Formatter;
 import java.util.Locale;
 import java.util.Set;
@@ -55,6 +58,8 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 public final class IOUtils {
 
   private static final String IP_URL = "https://ipv4.icanhazip.com/";
+  private static final String LOCAL_ADDRESS = "localhost";
+  private static final Duration IP_TIMEOUT = Duration.ofSeconds(5);
   private static final long MAX_FILE_SIZE = 100 * 1024 * 1024L;
   private static final long MAX_TOTAL_SIZE = 500 * 1024 * 1024L;
 
@@ -88,37 +93,49 @@ public final class IOUtils {
   }
 
   private static String getPublicIPAddress0() {
-    try {
-      final URI uri = URI.create(IP_URL);
-      try (final HttpClient client = HttpClient.newHttpClient()) {
-        final HttpRequest request = HttpRequest.newBuilder().uri(uri).build();
-        final HttpResponse.BodyHandler<String> handler = HttpResponse.BodyHandlers.ofString();
-        final HttpResponse<String> response = client.send(request, handler);
-        final String address = response.body();
-        final String encodedAddress = address.trim();
-        final URI check = URI.create(encodedAddress);
-        final boolean valid = IOUtils.checkValidUrl(check);
-        return valid ? address : "localhost";
+    final URI uri = URI.create(IP_URL);
+    return getPublicIPAddress0(uri);
+  }
+
+  static String getPublicIPAddress0(final URI uri) {
+    final HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(IP_TIMEOUT);
+    try (final HttpClient client = builder.build()) {
+      final HttpRequest request = HttpRequest.newBuilder().uri(uri).timeout(IP_TIMEOUT).build();
+      final HttpResponse.BodyHandler<String> handler = HttpResponse.BodyHandlers.ofString();
+      final HttpResponse<String> response = client.send(request, handler);
+      final String ip = response.body().trim();
+      final boolean valid =
+          response.statusCode() == HttpURLConnection.HTTP_OK && InetAddresses.isInetAddress(ip);
+      if (!valid) {
+        return LOCAL_ADDRESS;
       }
-    } catch (final IOException | InterruptedException e) {
+
+      final InetAddress address = InetAddresses.forString(ip);
+      return InetAddresses.toUriString(address);
+    } catch (final IOException e) {
+      return LOCAL_ADDRESS;
+    } catch (final InterruptedException e) {
       final Thread current = Thread.currentThread();
       current.interrupt();
-      throw new AssertionError(e);
+      return LOCAL_ADDRESS;
     }
   }
 
-  public static boolean checkValidUrl(final URI uri) {
-    try {
-      final URL url = uri.toURL();
-      final HttpURLConnection urlConnection = (HttpURLConnection) url.openConnection();
-      urlConnection.setRequestMethod("HEAD");
-      urlConnection.setConnectTimeout(5000);
-      urlConnection.setReadTimeout(5000);
-      final int code = urlConnection.getResponseCode();
-      return (code == HttpURLConnection.HTTP_OK);
-    } catch (final Exception e) {
+  public static Path resolveChild(final Path folder, final String name) {
+    final Path resolved = folder.resolve(name).normalize();
+    final Path normalizedFolder = folder.normalize();
+    if (!normalizedFolder.equals(resolved.getParent())) {
+      final String message = "Name %s must be a direct child of %s!".formatted(name, folder);
+      throw new IllegalArgumentException(message);
+    }
+    return resolved;
+  }
+
+  public static boolean isSafeFileName(final String name) {
+    if (name.isEmpty() || name.equals(".") || name.equals("..")) {
       return false;
     }
+    return name.indexOf('/') == -1 && name.indexOf('\\') == -1 && name.indexOf('\0') == -1;
   }
 
   public static String getSHA1Hash(final URI uri) {

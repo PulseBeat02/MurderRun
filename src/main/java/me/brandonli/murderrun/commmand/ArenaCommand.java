@@ -35,6 +35,7 @@ import me.brandonli.murderrun.locale.AudienceProvider;
 import me.brandonli.murderrun.locale.Message;
 import me.brandonli.murderrun.locale.PaperAudiences;
 import me.brandonli.murderrun.utils.ComponentUtils;
+import me.brandonli.murderrun.utils.IOUtils;
 import me.brandonli.murderrun.utils.map.MapUtils;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
@@ -217,7 +218,10 @@ public final class ArenaCommand implements AnnotationCommandFeature {
     final Location actual = MapUtils.getSafeSpawn(this.spawn);
     final CompletableFuture<Void> _ = future.thenAccept(items -> {
       final ArenaManager manager = this.plugin.getArenaManager();
-      manager.addArena(this.name, corners, items, actual, this.truck);
+      final boolean added = manager.addArena(this.name, corners, items, actual, this.truck);
+      if (!added) {
+        return;
+      }
       this.plugin.updatePluginData();
 
       final Component msg1 = Message.ARENA_BUILT.build();
@@ -265,8 +269,14 @@ public final class ArenaCommand implements AnnotationCommandFeature {
   @CommandDescription("murderrun.command.arena.set.name.info")
   @Command(value = "murder arena set name <name>", requiredSender = Player.class)
   public void setName(final Player sender, @Quoted final String name) {
-    this.name = name;
     final Audience audience = this.audiences.player(sender);
+    if (!IOUtils.isSafeFileName(name)) {
+      final Component error = Message.ARENA_NAME_INVALID.build();
+      audience.sendMessage(error);
+      return;
+    }
+
+    this.name = name;
     final Component message = Message.ARENA_NAME.build(name);
     audience.sendMessage(message);
   }

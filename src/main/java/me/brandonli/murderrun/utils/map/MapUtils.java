@@ -275,7 +275,7 @@ public final class MapUtils {
     final Path folderPath = parent.resolve(folder);
     IOUtils.createFolder(folderPath);
 
-    final Path file = folderPath.resolve(name);
+    final Path file = IOUtils.resolveChild(folderPath, name);
     final BuiltInClipboardFormat format = BuiltInClipboardFormat.SPONGE_V3_SCHEMATIC;
     try (final OutputStream stream = Files.newOutputStream(file);
         final OutputStream fast = new FastBufferedOutputStream(stream);

@@ -94,7 +94,7 @@ public final class PoisonSmog extends KillerGadget {
     final double distance = location.distanceSquared(origin);
     final Game game = survivor.getGame();
     final GameProperties properties = game.getProperties();
-    final double radius = properties.getTrapSeekerRadius();
+    final double radius = properties.getPoisonSmogRadius();
     if (distance < radius * radius) {
       survivor.addPotionEffects(new PotionEffect(PotionEffectType.POISON, 3 * 20, 0));
     }

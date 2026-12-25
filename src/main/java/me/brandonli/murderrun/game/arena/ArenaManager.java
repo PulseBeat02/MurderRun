@@ -67,7 +67,7 @@ public final class ArenaManager implements Serializable, HibernateSerializable {
     this.arenas.put(name, arena);
   }
 
-  public synchronized void addArena(
+  public synchronized boolean addArena(
       final String name,
       final Location[] corners,
       final Location[] itemLocations,
@@ -77,9 +77,15 @@ public final class ArenaManager implements Serializable, HibernateSerializable {
     final Schematic schematic = Schematic.copyAndCreateSchematic(name, corners, true);
     final Arena arena = new Arena(schematic, name, corners, itemLocations, spawn, truck);
     if (bus.post(ArenaEvent.class, arena, ArenaModificationType.CREATION)) {
-      return;
+      if (!this.arenas.containsKey(name)) {
+        final Path orphan = Path.of(schematic.getSchematicPath());
+        IOUtils.deleteFileIfExisting(orphan);
+      }
+      return false;
     }
+
     this.arenas.put(name, arena);
+    return true;
   }
 
   public synchronized @Nullable Arena getArena(final String name) {
@@ -97,8 +103,10 @@ public final class ArenaManager implements Serializable, HibernateSerializable {
     }
     final Path data = IOUtils.getPluginDataFolderPath();
     final Path parent = data.resolve("schematics/arenas");
-    final Path schematic = parent.resolve(name);
-    IOUtils.deleteFileIfExisting(schematic);
+    if (IOUtils.isSafeFileName(name)) {
+      final Path schematic = IOUtils.resolveChild(parent, name);
+      IOUtils.deleteFileIfExisting(schematic);
+    }
     this.arenas.remove(name);
   }
 

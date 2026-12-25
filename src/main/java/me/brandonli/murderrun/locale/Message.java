@@ -51,6 +51,8 @@ public interface Message extends LocaleTools {
   NullComponent<Sender> REACH_NAME = direct("murderrun.game.ability.reach.name");
   NullComponent<Sender> REACH_LORE = direct("murderrun.game.ability.reach.lore");
   NullComponent<Sender> GAME_ERROR_STARTED = direct("murderrun.command.game.set.error.started");
+  NullComponent<Sender> GAME_ERROR_NOT_PARTICIPANT =
+      direct("murderrun.command.game.set.error.not_participant");
   BiComponent<Sender, Integer, String> PLUGIN_OUTDATED = direct("murderrun.outdated", null, null);
   NullComponent<Sender> DEMO_LOAD = direct("murderrun.command.demo.load");
   NullComponent<Sender> DEMO_DONE = direct("murderrun.command.demo.done");
@@ -172,6 +174,9 @@ public interface Message extends LocaleTools {
   NullComponent<Sender> ARENA_CORNER_ERROR = direct("murderrun.command.arena.set.corner.error");
   NullComponent<Sender> ARENA_SPAWN_ERROR = direct("murderrun.command.arena.set.spawn.error");
   NullComponent<Sender> ARENA_NAME_ERROR = direct("murderrun.command.arena.set.name.error");
+  NullComponent<Sender> ARENA_NAME_INVALID = direct("murderrun.command.arena.set.name.invalid");
+  NullComponent<Sender> ARENA_NAME_EXISTS = direct("murderrun.command.arena.set.name.exists");
+  NullComponent<Sender> ARENA_SAVE_ERROR = direct("murderrun.command.arena.create.error");
   NullComponent<Sender> ARENA_TRUCK_ERROR = direct("murderrun.command.arena.set.truck.error");
   NullComponent<Sender> ARENA_BUILT = direct("murderrun.command.arena.create");
   UniComponent<Sender, List<String>> ARENA_LIST = direct("murderrun.command.arena.list", null);

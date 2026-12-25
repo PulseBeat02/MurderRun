@@ -26,6 +26,8 @@ import me.brandonli.murderrun.data.yaml.QuickJoinConfigurationMapper;
 import me.brandonli.murderrun.game.*;
 import me.brandonli.murderrun.game.arena.Arena;
 import me.brandonli.murderrun.game.arena.ArenaManager;
+import me.brandonli.murderrun.game.player.GamePlayer;
+import me.brandonli.murderrun.game.player.GamePlayerManager;
 import me.brandonli.murderrun.locale.AudienceProvider;
 import me.brandonli.murderrun.locale.Message;
 import me.brandonli.murderrun.locale.PaperAudiences;
@@ -64,6 +66,7 @@ public final class GameManager {
       final GameStatus status = game.getStatus();
       final GameStatus.Status actual = status.getStatus();
       if (actual != GameStatus.Status.NOT_STARTED) {
+        this.markLeaving(game, player);
         player.setHealth(0);
       }
 
@@ -71,6 +74,15 @@ public final class GameManager {
     }
 
     return false;
+  }
+
+  private void markLeaving(final Game game, final Player player) {
+    final GamePlayerManager playerManager = game.getPlayerManager();
+    if (!playerManager.checkPlayerExists(player)) {
+      return;
+    }
+    final GamePlayer gamePlayer = playerManager.getGamePlayer(player);
+    gamePlayer.setLeaving(true);
   }
 
   public @Nullable PreGameManager getGameAsParticipant(final CommandSender participant) {

@@ -28,8 +28,10 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import me.brandonli.murderrun.MurderRun;
 import me.brandonli.murderrun.game.arena.ArenaManager;
 import me.brandonli.murderrun.game.arena.drops.TerrainDropAnalyzer;
@@ -38,6 +40,7 @@ import me.brandonli.murderrun.locale.AudienceProvider;
 import me.brandonli.murderrun.locale.Message;
 import me.brandonli.murderrun.locale.PaperAudiences;
 import me.brandonli.murderrun.utils.ComponentUtils;
+import me.brandonli.murderrun.utils.IOUtils;
 import me.brandonli.murderrun.utils.PDCUtils;
 import me.brandonli.murderrun.utils.item.Item;
 import me.brandonli.murderrun.utils.item.ItemFactory;
@@ -58,6 +61,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.PluginManager;
@@ -79,9 +83,14 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
 
   private WandListener listener;
   private final ArenaCreation creation;
-  private final AtomicBoolean listenForBreaks;
-  private final AtomicBoolean listenForName;
-  private final AtomicBoolean listenForItems;
+  private final AtomicReference<InputState> state;
+
+  enum InputState {
+    IDLE,
+    NAME,
+    BREAKS,
+    ITEMS
+  }
 
   public ArenaModificationGui(
       final MurderRun plugin, final Player watcher, final boolean editMode) {
@@ -114,9 +123,7 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
     this.audience = this.getAudience(plugin, watcher);
     this.plugin = plugin;
     this.watcher = watcher;
-    this.listenForBreaks = new AtomicBoolean(false);
-    this.listenForName = new AtomicBoolean(false);
-    this.listenForItems = new AtomicBoolean(false);
+    this.state = new AtomicReference<>(InputState.IDLE);
     this.editMode = editMode;
     this.currentMode = new AtomicInteger(0);
     if (!editMode) {
@@ -136,8 +143,8 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
     final Server server = plugin.getServer();
     final PluginManager manager = server.getPluginManager();
     final Collection<Location> locations = this.creation.getItemLocations();
-    this.listener =
-        new WandListener(this.plugin, locations, this::removeItemLocation, this::addItemLocation);
+    this.listener = new WandListener(
+        this.plugin, this.watcher, locations, this::removeItemLocation, this::addItemLocation);
     this.listener.registerEvents();
     this.listener.runScheduledTask();
     manager.registerEvents(this, this.plugin);
@@ -157,11 +164,15 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
   public void update() {
     super.update();
     this.createPane();
-    this.setCloseGuiAction(this::unregisterEvents);
+    this.setCloseGuiAction(this::onInventoryClose);
     this.popularize(CREATE_ARENA_PATTERN);
   }
 
   public void addItemLocation(final Player sender, final Location location) {
+    if (!sender.equals(this.watcher)) {
+      return;
+    }
+
     final Block block = location.getBlock();
     final Location blockLoc = block.getLocation();
     final Collection<Location> locations = this.creation.getItemLocations();
@@ -172,6 +183,10 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
   }
 
   public void removeItemLocation(final Player sender, final Location location) {
+    if (!sender.equals(this.watcher)) {
+      return;
+    }
+
     final Block block = location.getBlock();
     final Location blockLoc = block.getLocation();
     final Collection<Location> locations = this.creation.getItemLocations();
@@ -197,15 +212,26 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
     this.map('7', this.createCloseStack());
   }
 
-  private void unregisterEvents(final InventoryCloseEvent event) {
-    if (this.listenForBreaks.get() || this.listenForName.get() || this.listenForItems.get()) {
+  private void onInventoryClose(final InventoryCloseEvent event) {
+    if (this.state.get() != InputState.IDLE) {
+      return;
+    }
+    this.unregisterEvents();
+  }
+
+  @EventHandler(priority = EventPriority.LOWEST)
+  public void onPlayerQuit(final PlayerQuitEvent event) {
+    final Player player = event.getPlayer();
+    if (!player.equals(this.watcher)) {
       return;
     }
 
-    final HandlerList list = BlockBreakEvent.getHandlerList();
-    final HandlerList list1 = AsyncChatEvent.getHandlerList();
-    list.unregister(this);
-    list1.unregister(this);
+    this.state.set(InputState.IDLE);
+    this.unregisterEvents();
+  }
+
+  private void unregisterEvents() {
+    HandlerList.unregisterAll(this);
     this.listener.unregister();
   }
 
@@ -216,35 +242,35 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
       return;
     }
 
-    if (!this.listenForName.get()) {
+    final InputState current = this.state.get();
+    if (current == InputState.IDLE) {
       return;
     }
     event.setCancelled(true);
 
     final Component component = event.message();
     final String msg = ComponentUtils.serializeComponentToPlain(component);
-    if (this.listenForBreaks.get()) {
-      final String upper = msg.toUpperCase(Locale.getDefault());
-      final Location location = player.getLocation();
-      if (upper.equals("SKIP")) {
-        this.sendProperMessage(location, true);
-        return;
+    final String upper = msg.toUpperCase(Locale.getDefault());
+    switch (current) {
+      case BREAKS -> {
+        if (upper.equals("SKIP")) {
+          final Location location = player.getLocation();
+          this.sendProperMessage(location, true);
+        }
       }
-    }
-
-    if (this.listenForItems.get()) {
-      final String upper = msg.toUpperCase(Locale.getDefault());
-      if (upper.equals("DONE")) {
-        this.listenForName.set(false);
-        this.listenForItems.set(false);
+      case ITEMS -> {
+        if (upper.equals("DONE")) {
+          this.state.set(InputState.IDLE);
+          this.showAsync();
+        }
+      }
+      case NAME -> {
+        this.creation.setArenaName(msg);
+        this.state.set(InputState.IDLE);
         this.showAsync();
-        return;
       }
+      case IDLE -> {}
     }
-
-    this.creation.setArenaName(msg);
-    this.listenForName.set(false);
-    this.showAsync();
   }
 
   private void showAsync() {
@@ -263,7 +289,7 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
       return;
     }
 
-    if (!this.listenForBreaks.get()) {
+    if (this.state.get() != InputState.BREAKS) {
       return;
     }
     event.setCancelled(true);
@@ -283,8 +309,7 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
   }
 
   private void giveWandStack(final InventoryClickEvent event) {
-    this.listenForName.set(true);
-    this.listenForItems.set(true);
+    this.state.set(InputState.ITEMS);
     this.watcher.closeInventory();
 
     final Player player = (Player) this.watcher;
@@ -317,6 +342,20 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
       this.audience.sendMessage(msg);
       return;
     }
+
+    if (!IOUtils.isSafeFileName(name)) {
+      final Component msg = Message.ARENA_NAME_INVALID.build();
+      this.audience.sendMessage(msg);
+      return;
+    }
+
+    final ArenaManager arenaManager = this.plugin.getArenaManager();
+    if (!name.equals(this.originalName) && arenaManager.getArena(name) != null) {
+      final Component msg = Message.ARENA_NAME_EXISTS.build();
+      this.audience.sendMessage(msg);
+      return;
+    }
+
     this.watcher.closeInventory();
     this.clearWands();
 
@@ -340,25 +379,51 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
     }
 
     final Location actual = MapUtils.getSafeSpawn(spawn);
-    final CompletableFuture<Void> _ = future.thenAccept(items -> {
-      final ArenaManager manager = this.plugin.getArenaManager();
-      manager.addArena(name, corners, items, actual, truck);
+    final CompletableFuture<Boolean> saved =
+        future.thenApply(items -> this.saveArena(name, corners, items, actual, truck));
+    final CompletableFuture<Boolean> _ = saved.whenComplete(this::finishSave);
+  }
 
-      if (!name.equals(this.originalName)) {
-        manager.removeArena(this.originalName);
-      }
+  private boolean saveArena(
+      final String name,
+      final Location[] corners,
+      final Location[] items,
+      final Location spawn,
+      final Location truck) {
+    final ArenaManager manager = this.plugin.getArenaManager();
+    final boolean added = manager.addArena(name, corners, items, spawn, truck);
+    if (!added) {
+      return false;
+    }
 
-      this.plugin.updatePluginData();
+    if (!name.equals(this.originalName)) {
+      manager.removeArena(this.originalName);
+    }
 
-      final Component msg1 = Message.ARENA_BUILT.build();
-      this.audience.sendMessage(msg1);
-    });
+    this.plugin.updatePluginData();
+    return true;
+  }
+
+  private void finishSave(final @Nullable Boolean saved, final @Nullable Throwable throwable) {
+    if (throwable != null) {
+      final Logger logger = this.plugin.getLogger();
+      logger.log(Level.SEVERE, "Could not save the arena.", throwable);
+    }
+
+    if (throwable != null || !Boolean.TRUE.equals(saved)) {
+      final Component error = Message.ARENA_SAVE_ERROR.build();
+      this.audience.sendMessage(error);
+      return;
+    }
 
     if (!this.editMode) {
       final ArenaCreationManager manager = this.plugin.getArenaCreationManager();
       final UUID uuid = this.watcher.getUniqueId();
       manager.removeArena(uuid);
     }
+
+    final Component built = Message.ARENA_BUILT.build();
+    this.audience.sendMessage(built);
   }
 
   private void clearWands() {
@@ -404,8 +469,7 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
       case 1 -> this.audience.sendMessage(Message.CREATE_ARENA_GUI_EDIT_TRUCK.build());
       case 2 -> this.audience.sendMessage(Message.CREATE_ARENA_GUI_EDIT_SPAWN.build());
       case 3 -> {
-        this.listenForBreaks.set(false);
-        this.listenForName.set(false);
+        this.state.set(InputState.IDLE);
         this.showAsync();
       }
       default -> throw new IllegalStateException();
@@ -416,10 +480,9 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
 
   private void deleteAndCreateArena(final InventoryClickEvent event) {
     final ArenaManager manager = this.plugin.getArenaManager();
-    final String name = this.creation.getArenaName();
-    manager.removeArena(name);
+    manager.removeArena(this.originalName);
     this.watcher.closeInventory();
-    final Component msg = Message.ARENA_REMOVE.build(name);
+    final Component msg = Message.ARENA_REMOVE.build(this.originalName);
     this.audience.sendMessage(msg);
   }
 
@@ -446,8 +509,7 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
 
   private void listenForBlockBreak(final InventoryClickEvent event) {
     this.currentMode.set(0);
-    this.listenForBreaks.set(true);
-    this.listenForName.set(true);
+    this.state.set(InputState.BREAKS);
     this.watcher.closeInventory();
     final Component msg = Message.CREATE_ARENA_GUI_EDIT_FIRST.build();
     this.audience.sendMessage(msg);
@@ -464,7 +526,7 @@ public final class ArenaModificationGui extends PatternGui implements Listener {
   }
 
   private void listenForMessage(final InventoryClickEvent event) {
-    this.listenForName.set(true);
+    this.state.set(InputState.NAME);
     this.watcher.closeInventory();
     final Component msg = Message.CREATE_ARENA_GUI_EDIT_NAME.build();
     this.audience.sendMessage(msg);

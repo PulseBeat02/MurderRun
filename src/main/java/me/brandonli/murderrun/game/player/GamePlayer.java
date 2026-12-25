@@ -45,6 +45,7 @@ public class GamePlayer extends AbstractPlayer {
   private volatile boolean canSpectatorTeleport;
   private volatile boolean alive;
   private volatile boolean loggingOut;
+  private volatile boolean leaving;
 
   @SuppressWarnings("initialization.fields.uninitialized")
   public GamePlayer(final Game game, final UUID uuid) {
@@ -147,6 +148,14 @@ public class GamePlayer extends AbstractPlayer {
   @Override
   public void setLoggingOut(final boolean loggingOut) {
     this.loggingOut = loggingOut;
+  }
+
+  public boolean isLeaving() {
+    return this.leaving;
+  }
+
+  public void setLeaving(final boolean leaving) {
+    this.leaving = leaving;
   }
 
   @Override

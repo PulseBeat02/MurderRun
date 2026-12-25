@@ -19,6 +19,9 @@ package me.brandonli.murderrun.game.stage;
 
 import static java.util.Objects.requireNonNull;
 
+import com.google.common.base.CharMatcher;
+import com.google.common.base.Splitter;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import me.brandonli.murderrun.MurderRun;
@@ -41,6 +44,9 @@ import org.bukkit.entity.Firework;
 import org.bukkit.inventory.meta.FireworkMeta;
 
 public final class GameCleanupTool {
+
+  private static final Splitter COMMAND_SPLITTER =
+      Splitter.on(CharMatcher.anyOf(",;")).trimResults().omitEmptyStrings();
 
   private final Game game;
 
@@ -256,11 +262,15 @@ public final class GameCleanupTool {
 
     final GamePlayerManager manager = this.game.getPlayerManager();
     final Stream<GamePlayer> players = survivor ? manager.getSurvivors() : manager.getKillers();
-    final String[] commands = chain.split(";");
+    final List<String> commands = splitCommands(chain);
     players.forEach(player -> this.runCommands(player, commands));
   }
 
-  private void runCommands(final GamePlayer player, final String[] commands) {
+  static List<String> splitCommands(final String chain) {
+    return COMMAND_SPLITTER.splitToList(chain);
+  }
+
+  private void runCommands(final GamePlayer player, final List<String> commands) {
     final Server server = Bukkit.getServer();
     final ConsoleCommandSender console = server.getConsoleSender();
     final String name = player.getName();

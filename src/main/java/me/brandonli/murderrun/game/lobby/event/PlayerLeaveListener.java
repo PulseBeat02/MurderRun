@@ -39,6 +39,10 @@ public final class PlayerLeaveListener implements Listener {
     final Player player = event.getPlayer();
     final PreGamePlayerManager playerManager = this.manager.getPlayerManager();
     final Collection<Player> participants = playerManager.getParticipants();
+    if (playerManager.hasPendingJoin(player)) {
+      playerManager.discardPendingJoin(player);
+    }
+
     if (!participants.contains(player)) {
       return;
     }

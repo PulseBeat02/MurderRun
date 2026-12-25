@@ -66,6 +66,7 @@ public final class PreGamePlayerManager {
   private final Collection<Player> survivors;
   private final Collection<Player> murderers;
   private final Collection<Player> participants;
+  private final Map<UUID, PlayerPrepareRunnable> pendingJoins;
   private final CommandSender leader;
   private final int min;
   private final int max;
@@ -91,6 +92,7 @@ public final class PreGamePlayerManager {
     this.survivors = ConcurrentHashMap.newKeySet();
     this.murderers = ConcurrentHashMap.newKeySet();
     this.participants = ConcurrentHashMap.newKeySet();
+    this.pendingJoins = new ConcurrentHashMap<>();
     this.leader = leader;
     this.min = min;
     this.max = max;
@@ -123,6 +125,10 @@ public final class PreGamePlayerManager {
   }
 
   public void shutdown() {
+    final List<UUID> pendingIds = new ArrayList<>(this.pendingJoins.keySet());
+    for (final UUID uuid : pendingIds) {
+      this.discardPendingJoin(uuid);
+    }
     if (this.lobbyTimeManager != null) {
       this.lobbyTimeManager.shutdown();
     }
@@ -131,40 +137,44 @@ public final class PreGamePlayerManager {
   }
 
   public synchronized void setPlayerToMurderer(final Player murderer) {
-    this.removeParticipantFromLobby(murderer);
-    this.addParticipantToLobby(murderer, true);
-    this.selectionManager.removeSelection(murderer);
-  }
-
-  private void giveSpecialItems(final Player player) {
-    final MurderRun plugin = this.manager.getPlugin();
-    final BukkitScheduler scheduler = Bukkit.getScheduler();
-    scheduler.runTaskLater(
-        plugin,
-        () -> {
-          final PreGameManager gameManager = this.getManager();
-          final GameProperties properties = gameManager.getProperties();
-          final ItemStack sword = ItemFactory.createKillerSword(properties);
-          final ItemStack arrow = ItemFactory.createKillerArrow(properties);
-          final ItemStack[] gear = ItemFactory.createKillerGear(properties);
-          final PlayerInventory inventory = player.getInventory();
-          final PersistentDataContainer container = player.getPersistentDataContainer();
-          inventory.setArmorContents(gear);
-          inventory.setItem(KILLER_SWORD_SLOT, sword);
-          inventory.setItem(KILLER_ARROW_SLOT, arrow);
-          this.addCurrency(player, true);
-          container.set(Keys.KILLER_ROLE, PersistentDataType.BOOLEAN, true);
-        },
-        10L);
+    this.changeRole(murderer, true);
   }
 
   public synchronized void setPlayerToInnocent(final Player innocent) {
-    this.removeParticipantFromLobby(innocent);
-    this.addParticipantToLobby(innocent, false);
-    this.selectionManager.removeSelection(innocent);
+    this.changeRole(innocent, false);
+  }
+
+  private void changeRole(final Player player, final boolean killer) {
+    if (!this.participants.contains(player)) {
+      return;
+    }
+
+    this.survivors.remove(player);
+    this.murderers.remove(player);
+    this.clearInventory(player);
+    this.removePersistentData(player);
+    this.giveItems(player, killer);
+    this.selectionManager.removeSelection(player);
+    this.scoreboard.updateScoreboard();
+  }
+
+  private void giveSpecialItems(final Player player) {
+    final PreGameManager gameManager = this.getManager();
+    final GameProperties properties = gameManager.getProperties();
+    final ItemStack sword = ItemFactory.createKillerSword(properties);
+    final ItemStack arrow = ItemFactory.createKillerArrow(properties);
+    final ItemStack[] gear = ItemFactory.createKillerGear(properties);
+    final PlayerInventory inventory = player.getInventory();
+    final PersistentDataContainer container = player.getPersistentDataContainer();
+    inventory.setArmorContents(gear);
+    inventory.setItem(KILLER_SWORD_SLOT, sword);
+    inventory.setItem(KILLER_ARROW_SLOT, arrow);
+    this.addCurrency(player, true);
+    container.set(Keys.KILLER_ROLE, PersistentDataType.BOOLEAN, true);
   }
 
   public synchronized void removeParticipantFromLobby(final Player player) {
+    this.discardPendingJoin(player);
     this.survivors.remove(player);
     this.murderers.remove(player);
     this.participants.remove(player);
@@ -226,9 +236,35 @@ public final class PreGamePlayerManager {
   }
 
   public void addParticipantToLobby(final Player player, final boolean killer) {
+    this.discardPendingJoin(player);
+
     final MurderRun plugin = this.manager.getPlugin();
+    final UUID uuid = player.getUniqueId();
     final PlayerPrepareRunnable task = new PlayerPrepareRunnable(player, killer);
+    this.pendingJoins.put(uuid, task);
     task.runTaskTimer(plugin, 0L, 1L);
+  }
+
+  public boolean hasPendingJoin(final Player player) {
+    final UUID uuid = player.getUniqueId();
+    return this.pendingJoins.containsKey(uuid);
+  }
+
+  public void discardPendingJoin(final Player player) {
+    final UUID uuid = player.getUniqueId();
+    this.discardPendingJoin(uuid);
+  }
+
+  private void discardPendingJoin(final UUID uuid) {
+    final PlayerPrepareRunnable task = this.pendingJoins.remove(uuid);
+    if (task == null) {
+      return;
+    }
+
+    task.cancel();
+    final GameManager gameManager = this.manager.getGameManager();
+    final Map<UUID, PreGameManager> playerToGame = gameManager.getPlayerToGame();
+    playerToGame.remove(uuid);
   }
 
   private class PlayerPrepareRunnable extends BukkitRunnable {
@@ -243,9 +279,17 @@ public final class PreGamePlayerManager {
 
     @Override
     public void run() {
+      if (!this.player.isOnline() || PreGamePlayerManager.this.locked) {
+        PreGamePlayerManager.this.discardPendingJoin(this.player);
+        return;
+      }
+
       if (!this.waitUntilReady()) {
         return;
       }
+
+      final UUID uuid = this.player.getUniqueId();
+      PreGamePlayerManager.this.pendingJoins.remove(uuid);
       PreGamePlayerManager.this.participants.add(this.player);
       PreGamePlayerManager.this.bossbar.addPlayer(this.player);
       PreGamePlayerManager.this.scoreboard.addPlayer(this.player);
@@ -448,8 +492,8 @@ public final class PreGamePlayerManager {
   }
 
   public boolean isGameFull() {
-    final int current = this.getCurrentPlayerCount();
-    return current == this.max;
+    final int current = this.getCurrentPlayerCount() + this.pendingJoins.size();
+    return current >= this.max;
   }
 
   public LobbyScoreboard getScoreboard() {

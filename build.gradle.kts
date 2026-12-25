@@ -109,6 +109,9 @@ dependencies {
     testImplementation(libs.nettyAll)
     testImplementation(libs.fastutil)
     testImplementation(libs.mockBukkit)
+    testImplementation(platform(libs.junitBom))
+    testImplementation(libs.junitJupiter)
+    testRuntimeOnly(libs.junitPlatformLauncher)
     testImplementation(libs.creativeSerializerMinecraft)
     testImplementation(libs.creativeApi)
     runtimeDeps.forEach(::testImplementation)
@@ -179,7 +182,7 @@ tasks {
     }
 
     withType<Test> {
-        failOnNoDiscoveredTests = false
+        useJUnitPlatform()
     }
 
     withType<JavaCompile>().configureEach {
@@ -201,10 +204,6 @@ tasks {
 
     assemble {
         dependsOn("shadowJar")
-    }
-
-    build {
-        dependsOn("spotlessApply")
     }
 
     runServer {

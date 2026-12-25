@@ -38,20 +38,27 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.scheduler.BukkitScheduler;
+import org.bukkit.scheduler.BukkitTask;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class WandListener implements Listener {
 
   private final MurderRun plugin;
+  private final Player watcher;
   private final Collection<Location> locations;
   private final BiConsumer<Player, Location> remove;
   private final BiConsumer<Player, Location> add;
 
+  private @Nullable BukkitTask task;
+
   public WandListener(
       final MurderRun plugin,
+      final Player watcher,
       final Collection<Location> locations,
       final BiConsumer<Player, Location> remove,
       final BiConsumer<Player, Location> add) {
     this.plugin = plugin;
+    this.watcher = watcher;
     this.locations = locations;
     this.remove = remove;
     this.add = add;
@@ -64,17 +71,20 @@ public final class WandListener implements Listener {
   }
 
   public void runScheduledTask() {
+    if (this.task != null) {
+      return;
+    }
     final BukkitScheduler scheduler = Bukkit.getScheduler();
-    scheduler.runTaskTimer(this.plugin, this::checkPlayerHand, 0, 10);
+    this.task = scheduler.runTaskTimer(this.plugin, this::checkPlayerHand, 0, 10);
   }
 
   private void checkPlayerHand() {
-    final Collection<? extends Player> online = Bukkit.getOnlinePlayers();
-    for (final Player player : online) {
-      final PlayerInventory inventory = player.getInventory();
-      final ItemStack item = inventory.getItemInMainHand();
-      this.sendGlowingPackets(player, item);
+    if (!this.watcher.isOnline()) {
+      return;
     }
+    final PlayerInventory inventory = this.watcher.getInventory();
+    final ItemStack item = inventory.getItemInMainHand();
+    this.sendGlowingPackets(this.watcher, item);
   }
 
   private void sendGlowingPackets(final Player player, final ItemStack item) {
@@ -92,6 +102,12 @@ public final class WandListener implements Listener {
   }
 
   public void unregister() {
+    if (this.task != null) {
+      this.task.cancel();
+      this.task = null;
+    }
+    this.locations.forEach(loc -> GlowUtils.setBlockGlowing(this.watcher, loc, false));
+
     final HandlerList handlerList = PlayerInteractEvent.getHandlerList();
     handlerList.unregister(this);
   }
@@ -118,6 +134,10 @@ public final class WandListener implements Listener {
     }
 
     final Player player = event.getPlayer();
+    if (!player.equals(this.watcher)) {
+      return;
+    }
+
     final Location location = block.getLocation();
     if (this.locations.contains(location)) {
       GlowUtils.setBlockGlowing(player, location, false);
