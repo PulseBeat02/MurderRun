@@ -43,7 +43,7 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          grep -E 'FAILED|What went wrong|error:|Exception|FAILURE' build.log | tail -n 60 > errors.txt || true
+          grep -E -A 3 'FAILED|What went wrong|error:|Exception|FAILURE' build.log | cut -c 1-200 | tail -n 60 > errors.txt || true
           if [ ! -s errors.txt ]; then
             tail -n 60 build.log > errors.txt
           fi
