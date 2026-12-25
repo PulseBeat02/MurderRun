@@ -22,7 +22,7 @@ classGraph = "6.0.4"
 guava = "33.8.0-jre"
 gson = "2.15.0"
 partiesApi = "3.2.18"
-mockBukkit = "4.117.0"
+mockBukkit = "4.134.1"
 nexo = "1.31.0"
 creativeApi = "1.16.0"
 packetEvents = "2.15.1"
@@ -56,7 +56,7 @@ classGraph = { group = "io.github.classgraph", name = "classgraph", version.ref 
 guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 partiesApi = { group = "com.alessiodp.parties", name = "parties-api", version.ref = "partiesApi"}
-mockBukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v26.2", version.ref = "mockBukkit" }
+mockBukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v26.3", version.ref = "mockBukkit" }
 nexo = { group = "com.nexomc", name = "nexo", version.ref = "nexo" }
 creativeApi = { group = "team.unnamed", name = "creative-api", version.ref = "creativeApi" }
 creativeSerializerMinecraft = { group = "team.unnamed", name = "creative-serializer-minecraft", version.ref = "creativeApi" }
