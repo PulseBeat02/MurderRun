@@ -50,7 +50,7 @@ public final class RecordingStub implements InvocationHandler {
   }
 
   @Override
-  public @Nullable Object invoke(
+  public Object invoke(
       final Object proxy, final Method method, final Object @Nullable [] arguments) {
     final String name = method.getName();
     if (name.equals("hashCode")) {
@@ -64,10 +64,11 @@ public final class RecordingStub implements InvocationHandler {
 
     this.calls.add(name);
     final Class<?> returnType = method.getReturnType();
-    if (returnType.equals(boolean.class)) {
+    if (returnType.equals(boolean.class) || returnType.equals(void.class)) {
       return false;
     }
 
-    return null;
+    final String message = "Method %s has no recorded return value!".formatted(name);
+    throw new UnsupportedOperationException(message);
   }
 }

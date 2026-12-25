@@ -17,9 +17,9 @@
  */
 package me.brandonli.murderrun.game;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -94,8 +94,8 @@ final class BundledGamePropertiesTest {
 
   private Properties load(final String resource) throws IOException {
     final Properties properties = new Properties();
-    try (final InputStream stream = BundledGamePropertiesTest.class.getResourceAsStream(resource)) {
-      assertNotNull(stream);
+    final String message = "Resource %s must exist!".formatted(resource);
+    try (final InputStream stream = requireNonNull(BundledGamePropertiesTest.class.getResourceAsStream(resource), message)) {
       properties.load(stream);
     }
     return properties;

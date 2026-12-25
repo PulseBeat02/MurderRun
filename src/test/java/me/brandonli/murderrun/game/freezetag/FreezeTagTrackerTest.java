@@ -18,14 +18,15 @@
 package me.brandonli.murderrun.game.freezetag;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.UUID;
 import me.brandonli.murderrun.RecordingStub;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.scheduler.BukkitTask;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,17 +34,13 @@ final class FreezeTagTrackerTest {
 
   private static final UUID UUID_ONE = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-  private FreezeTagTracker tracker;
-  private RecordingStub revivalTimer;
-  private RecordingStub hologramTask;
-  private RecordingStub display;
+  private final FreezeTagTracker tracker = new FreezeTagTracker();
+  private final RecordingStub revivalTimer = RecordingStub.create();
+  private final RecordingStub hologramTask = RecordingStub.create();
+  private final RecordingStub display = RecordingStub.create();
 
   @BeforeEach
   void setUp() {
-    this.tracker = new FreezeTagTracker();
-    this.revivalTimer = RecordingStub.create();
-    this.hologramTask = RecordingStub.create();
-    this.display = RecordingStub.create();
     this.track(UUID_ONE);
   }
 
@@ -51,7 +48,7 @@ final class FreezeTagTrackerTest {
   void shouldDropTheDisplayFromTheMapWhenTheHologramIsCancelled() {
     this.tracker.cancelHologram(UUID_ONE);
 
-    final TextDisplay remaining = this.tracker.getHologram(UUID_ONE);
+    final @Nullable TextDisplay remaining = this.tracker.getHologram(UUID_ONE);
     assertNull(remaining);
     assertEquals(List.of("remove"), this.display.getCalls());
     assertEquals(List.of("cancel"), this.hologramTask.getCalls());
@@ -61,7 +58,7 @@ final class FreezeTagTrackerTest {
   void shouldCancelTheRevivalTimerAndTheHologramWhenReleased() {
     this.tracker.release(UUID_ONE);
 
-    final TextDisplay remaining = this.tracker.getHologram(UUID_ONE);
+    final @Nullable TextDisplay remaining = this.tracker.getHologram(UUID_ONE);
     assertNull(remaining);
     assertEquals(List.of("cancel"), this.revivalTimer.getCalls());
     assertEquals(List.of("cancel"), this.hologramTask.getCalls());
@@ -72,8 +69,8 @@ final class FreezeTagTrackerTest {
   void shouldKeepTheHologramWhenOnlyTheRevivalTimerIsCancelled() {
     this.tracker.cancelRevivalTimer(UUID_ONE);
 
-    final TextDisplay remaining = this.tracker.getHologram(UUID_ONE);
-    assertNotNull(remaining);
+    final @Nullable TextDisplay remaining = this.tracker.getHologram(UUID_ONE);
+    assertTrue(remaining != null);
     assertEquals(List.of("cancel"), this.revivalTimer.getCalls());
     assertEquals(List.of(), this.display.getCalls());
   }
@@ -82,7 +79,7 @@ final class FreezeTagTrackerTest {
   void shouldRemoveEveryDisplayAndForgetThemOnClear() {
     this.tracker.clear();
 
-    final TextDisplay remaining = this.tracker.getHologram(UUID_ONE);
+    final @Nullable TextDisplay remaining = this.tracker.getHologram(UUID_ONE);
     assertNull(remaining);
     assertEquals(List.of("cancel"), this.revivalTimer.getCalls());
     assertEquals(List.of("cancel"), this.hologramTask.getCalls());

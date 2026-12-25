@@ -30,6 +30,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +40,7 @@ final class IOUtilsPublicAddressTest {
 
   private final CountDownLatch release = new CountDownLatch(1);
 
-  private HttpServer server;
+  private @Nullable HttpServer server;
 
   @AfterEach
   void tearDown() {
@@ -99,8 +100,9 @@ final class IOUtilsPublicAddressTest {
 
   @Test
   void shouldFallBackWhenTheServerStalls() throws IOException {
-    this.server = this.createServer();
-    this.server.createContext("/", exchange -> {
+    final HttpServer created = this.createServer();
+    this.server = created;
+    created.createContext("/", exchange -> {
       try {
         this.release.await(30, TimeUnit.SECONDS);
       } catch (final InterruptedException exception) {
@@ -108,8 +110,8 @@ final class IOUtilsPublicAddressTest {
       }
       exchange.close();
     });
-    this.server.start();
-    final URI uri = this.uriOf(this.server);
+    created.start();
+    final URI uri = this.uriOf(created);
 
     final String address = IOUtils.getPublicIPAddress0(uri);
     final boolean interrupted = Thread.currentThread().isInterrupted();
@@ -119,16 +121,17 @@ final class IOUtilsPublicAddressTest {
   }
 
   private URI serve(final int status, final String body) throws IOException {
-    this.server = this.createServer();
+    final HttpServer created = this.createServer();
+    this.server = created;
     final byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-    this.server.createContext("/", exchange -> {
+    created.createContext("/", exchange -> {
       exchange.sendResponseHeaders(status, bytes.length);
       try (final OutputStream stream = exchange.getResponseBody()) {
         stream.write(bytes);
       }
     });
-    this.server.start();
-    return this.uriOf(this.server);
+    created.start();
+    return this.uriOf(created);
   }
 
   private HttpServer createServer() throws IOException {
