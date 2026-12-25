@@ -29,7 +29,7 @@ jobs:
       - name: Set up Java
         uses: actions/setup-java@v6
         with:
-          distribution: zulu
+          distribution: temurin
           java-version: '25'
 
       - name: Set up Gradle
@@ -43,17 +43,22 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          message="" keep=0
+          grep -E 'FAILED|What went wrong|error:|Exception|FAILURE' build.log | tail -n 60 > errors.txt || true
+          if [ ! -s errors.txt ]; then
+            tail -n 60 build.log > errors.txt
+          fi
+          message=""
           while IFS= read -r line; do
             line=${line%$'\r'}
-            case $line in *" FAILED" | *"What went wrong"* | *"error:"*) keep=8 ;; esac
-            if ((keep > 0 && ${#message} < 3500)); then
-              line=${line//'%'/'%25'}
-              message+="$line%0A"
-              ((keep -= 1))
-            fi
-          done < build.log
-          echo "::error title=Build and test::$message"
+            message+="${line//'%'/'%25'}%0A"
+          done < errors.txt
+          echo "::error title=Build and test::${message}"
+          {
+            echo "### Last 60 error lines of the build"
+            echo '```'
+            cat errors.txt
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Stage artifacts
         if: matrix.name == 'linux-x64'
